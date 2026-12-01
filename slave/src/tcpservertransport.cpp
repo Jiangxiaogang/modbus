@@ -4,7 +4,8 @@
 #include <QTcpServer>
 #include <QTcpSocket>
 #include <QHostAddress>
-#include <QElapsedTimer>
+#include <QEventLoop>
+#include <QTimer>
 
 TcpServerTransport::TcpServerTransport(const QString &ip, int port, QObject *parent)
     : ITransport(parent), m_ip(ip), m_port(port)
@@ -37,6 +38,7 @@ void TcpServerTransport::close()
 {
     if (m_client)
     {
+        m_client->disconnect(this);
         m_client->disconnectFromHost();
         m_client->deleteLater();
         m_client = nullptr;
@@ -47,6 +49,7 @@ void TcpServerTransport::close()
         m_server->deleteLater();
         m_server = nullptr;
     }
+    m_inBuffer.clear();
 }
 
 bool TcpServerTransport::isOpen() const
@@ -61,10 +64,28 @@ void TcpServerTransport::acceptPending()
         QTcpSocket *c = m_server->nextPendingConnection();
         if (m_client)
         {
+            m_client->disconnect(this);
             m_client->disconnectFromHost();
             m_client->deleteLater();
         }
         m_client = c;
+        connect(c, &QAbstractSocket::readyRead, this, &TcpServerTransport::onReadyRead);
+    }
+}
+
+void TcpServerTransport::onReadyRead()
+{
+    if (m_client)
+    {
+        m_inBuffer += m_client->readAll();
+    }
+}
+
+void TcpServerTransport::drainClient()
+{
+    if (m_client && m_client->bytesAvailable() > 0)
+    {
+        m_inBuffer += m_client->readAll();
     }
 }
 
@@ -95,31 +116,48 @@ ErrorCode TcpServerTransport::read(int timeoutMs, QByteArray &data)
         return ErrorCode::NotConnected;
     }
 
-    QElapsedTimer timer;
-    timer.start();
-    while (true)
+    acceptPending();
+    drainClient();
+    if (!m_inBuffer.isEmpty())
     {
-        acceptPending();
-        if (m_client && m_client->state() == QAbstractSocket::ConnectedState)
-        {
-            int remain = timeoutMs - (int)timer.elapsed();
-            if (remain < 0)
-            {
-                remain = 0;
-            }
-            if (m_client->waitForReadyRead(remain))
-            {
-                data = m_client->readAll();
-                return ErrorCode::Ok;
-            }
-        }
-        int remain = timeoutMs - (int)timer.elapsed();
-        if (remain <= 0)
-        {
-            return ErrorCode::TcpRecvTimeout;
-        }
-        m_server->waitForNewConnection(remain);
+        data = m_inBuffer;
+        m_inBuffer.clear();
+        return ErrorCode::Ok;
     }
+    if (timeoutMs <= 0)
+    {
+        return ErrorCode::TcpRecvTimeout;
+    }
+
+    // 用事件循环等待 readyRead 信号或超时：信号驱动，比 waitForReadyRead 可靠。
+    QEventLoop loop;
+    QTimer timer;
+    timer.setSingleShot(true);
+    timer.start(timeoutMs);
+
+    QList<QMetaObject::Connection> conns;
+    conns << connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
+    conns << connect(m_server, &QTcpServer::newConnection, &loop, &QEventLoop::quit);
+    if (m_client)
+    {
+        conns << connect(m_client, &QAbstractSocket::readyRead, &loop, &QEventLoop::quit);
+        conns << connect(m_client, &QAbstractSocket::disconnected, &loop, &QEventLoop::quit);
+    }
+    loop.exec();
+    for (const QMetaObject::Connection &c : conns)
+    {
+        disconnect(c);
+    }
+
+    acceptPending();
+    drainClient();
+    if (!m_inBuffer.isEmpty())
+    {
+        data = m_inBuffer;
+        m_inBuffer.clear();
+        return ErrorCode::Ok;
+    }
+    return ErrorCode::TcpRecvTimeout;
 }
 
 bool TcpServerTransport::hasPeer() const

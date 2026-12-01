@@ -24,13 +24,18 @@ public:
     bool hasPeer() const override;
     QString peerInfo() const override;
 
+private slots:
+    void onReadyRead();
+
 private:
     int charIntervalMs() const;
+    void drain();
 
     QString      m_portName;
     int          m_baudRate;
     int          m_parity;
     QSerialPort *m_serial = nullptr;
+    QByteArray   m_inBuffer;
 };
 
 #endif

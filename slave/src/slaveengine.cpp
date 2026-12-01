@@ -70,9 +70,10 @@ void SlaveEngine::doStartListen(const SlaveConfig &config)
     if (!m_timer)
     {
         m_timer = new QTimer(this);
+        m_timer->setTimerType(Qt::PreciseTimer);
         connect(m_timer, &QTimer::timeout, this, &SlaveEngine::doPoll);
     }
-    m_timer->start(20);
+    m_timer->start(10);
 
     m_listening = true;
     m_hasPeer = false;
@@ -102,13 +103,28 @@ void SlaveEngine::doStopListen()
 
 void SlaveEngine::doPoll()
 {
-    if (!m_transport || !m_transport->isOpen())
+    // 重入保护：doPoll 内的阻塞 I/O 不应触发事件循环重入。
+    if (m_polling)
     {
         return;
     }
+    m_polling = true;
+    // 阻塞读期间暂停定时器，避免 timeout 事件与 socket 的 readyRead 事件
+    // 在 waitForReadyRead 的事件循环里相互干扰，导致数据迟迟不被取走。
+    if (m_timer)
+    {
+        m_timer->stop();
+    }
 
-    QByteArray data;
-    ErrorCode ec = m_transport->read(20, data);
+    if (!m_transport || !m_transport->isOpen())
+    {
+        if (m_timer)
+        {
+            m_timer->start(10);
+        }
+        m_polling = false;
+        return;
+    }
 
     const bool peer = m_transport->hasPeer();
     if (peer != m_hasPeer)
@@ -117,17 +133,21 @@ void SlaveEngine::doPoll()
         emit peerStateChanged(peer, m_transport->peerInfo());
     }
 
-    if (ec != ErrorCode::Ok)
+    QByteArray data;
+    // 保留阻塞式读取以正确取到数据；重入保护阻断 waitForReadyRead
+    // 在等待期间处理事件循环而触发 QTimer 造成的递归。
+    ErrorCode ec = m_transport->read(20, data);
+    if (ec == ErrorCode::Ok && !data.isEmpty())
     {
-        return;
-    }
-    if (data.isEmpty())
-    {
-        return;
+        m_buffer.append(data);
+        handleBuffer();
     }
 
-    m_buffer.append(data);
-    handleBuffer();
+    m_polling = false;
+    if (m_timer)
+    {
+        m_timer->start(10);
+    }
 }
 
 void SlaveEngine::handleBuffer()

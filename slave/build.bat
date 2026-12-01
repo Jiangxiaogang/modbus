@@ -20,8 +20,8 @@ echo.
 echo Deploying to dist...
 if exist dist rmdir /s /q dist
 mkdir dist
-copy /y release\modbus-slave.exe dist\modbus-slave.exe >nul
-windeployqt --release --compiler-runtime --no-translations dist\modbus-slave.exe
+copy /y release\ModbusSlave.exe dist\ModbusSlave.exe >nul
+windeployqt --release --compiler-runtime --no-translations dist\ModbusSlave.exe
 if errorlevel 1 goto :fail
 
 echo.

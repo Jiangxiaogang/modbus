@@ -16,9 +16,9 @@ BEGIN
         BLOCK "080404b0"
         BEGIN
             VALUE "CompanyName", "ModbusTool"
-            VALUE "FileDescription", "Modbus Tool"
+            VALUE "FileDescription", "Modbus Master"
             VALUE "FileVersion", "1.0.0.1"
-            VALUE "ProductName", "ModbusTool"
+            VALUE "ProductName", "ModbusMaster"
             VALUE "ProductVersion", "1.0.0.1"
         END
     END

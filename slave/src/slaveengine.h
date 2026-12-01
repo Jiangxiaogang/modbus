@@ -45,6 +45,7 @@ private:
     QByteArray   m_buffer;
     bool         m_listening = false;
     bool         m_hasPeer = false;
+    bool         m_polling = false;
 };
 
 #endif

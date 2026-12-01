@@ -16,9 +16,9 @@ BEGIN
         BLOCK "080404b0"
         BEGIN
             VALUE "CompanyName", "ModbusTool"
-            VALUE "FileDescription", "Modbus Slave Simulator"
+            VALUE "FileDescription", "Modbus Slave"
             VALUE "FileVersion", "1.0.0.1"
-            VALUE "ProductName", "ModbusSlaveTool"
+            VALUE "ProductName", "ModbusSlave"
             VALUE "ProductVersion", "1.0.0.1"
         END
     END

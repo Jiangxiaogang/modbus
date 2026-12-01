@@ -1,5 +1,5 @@
 QT       += core gui widgets network serialport
-TARGET    = modbus
+TARGET    = ModbusMaster
 TEMPLATE  = app
 CONFIG   += c++11
 

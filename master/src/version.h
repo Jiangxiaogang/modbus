@@ -14,7 +14,7 @@
                           APP_VER_STR(APP_VERSION_PATCH) "." \
                           APP_VER_STR(APP_VERSION_BUILD)
 
-#define APP_PRODUCT_NAME  "ModbusTool"
+#define APP_PRODUCT_NAME  "ModbusMaster"
 #define APP_DESCRIPTION   "Modbus 调试工具"
 #define APP_COPYRIGHT     "Copyright (C) 2026"
 

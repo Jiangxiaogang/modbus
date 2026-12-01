@@ -3,6 +3,8 @@
 
 #include <QSerialPort>
 #include <QThread>
+#include <QEventLoop>
+#include <QTimer>
 
 static QSerialPort::Parity toParity(int parity)
 {
@@ -48,6 +50,7 @@ ErrorCode SerialTransport::open()
         return ErrorCode::SerialOpenFailed;
     }
     m_serial->clear(QSerialPort::AllDirections);
+    connect(m_serial, &QSerialPort::readyRead, this, &SerialTransport::onReadyRead);
     return ErrorCode::Ok;
 }
 
@@ -59,6 +62,7 @@ void SerialTransport::close()
         delete m_serial;
         m_serial = nullptr;
     }
+    m_inBuffer.clear();
 }
 
 bool SerialTransport::isOpen() const
@@ -86,6 +90,22 @@ ErrorCode SerialTransport::write(const char *data, qint64 len, qint64 *written)
     return ErrorCode::Ok;
 }
 
+void SerialTransport::onReadyRead()
+{
+    if (m_serial)
+    {
+        m_inBuffer += m_serial->readAll();
+    }
+}
+
+void SerialTransport::drain()
+{
+    if (m_serial && m_serial->bytesAvailable() > 0)
+    {
+        m_inBuffer += m_serial->readAll();
+    }
+}
+
 ErrorCode SerialTransport::read(int timeoutMs, QByteArray &data)
 {
     data.clear();
@@ -93,18 +113,38 @@ ErrorCode SerialTransport::read(int timeoutMs, QByteArray &data)
     {
         return ErrorCode::ConnectionLost;
     }
-    if (!m_serial->waitForReadyRead(timeoutMs))
+
+    drain();
+    if (!m_inBuffer.isEmpty())
+    {
+        data = m_inBuffer;
+        m_inBuffer.clear();
+        return ErrorCode::Ok;
+    }
+    if (timeoutMs <= 0)
     {
         return ErrorCode::SerialRecvTimeout;
     }
-    data.append(m_serial->readAll());
 
-    const int interval = charIntervalMs();
-    while (m_serial->waitForReadyRead(interval))
+    // 信号驱动等待 readyRead 或超时，避免 waitForReadyRead 在事件循环中丢失数据。
+    QEventLoop loop;
+    QTimer timer;
+    timer.setSingleShot(true);
+    timer.start(timeoutMs);
+    QMetaObject::Connection c1 = connect(&timer, &QTimer::timeout, &loop, &QEventLoop::quit);
+    QMetaObject::Connection c2 = connect(m_serial, &QSerialPort::readyRead, &loop, &QEventLoop::quit);
+    loop.exec();
+    disconnect(c1);
+    disconnect(c2);
+
+    drain();
+    if (!m_inBuffer.isEmpty())
     {
-        data.append(m_serial->readAll());
+        data = m_inBuffer;
+        m_inBuffer.clear();
+        return ErrorCode::Ok;
     }
-    return ErrorCode::Ok;
+    return ErrorCode::SerialRecvTimeout;
 }
 
 bool SerialTransport::hasPeer() const
