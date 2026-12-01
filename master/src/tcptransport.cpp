@@ -13,10 +13,17 @@ TcpTransport::~TcpTransport()
 
 ErrorCode TcpTransport::open()
 {
+    if (m_tcp)
+    {
+        delete m_tcp;
+        m_tcp = nullptr;
+    }
     m_tcp = new QTcpSocket(this);
     m_tcp->connectToHost(m_ip, m_port);
     if (!m_tcp->waitForConnected(3000))
     {
+        delete m_tcp;
+        m_tcp = nullptr;
         return ErrorCode::TcpConnectFailed;
     }
     return ErrorCode::Ok;

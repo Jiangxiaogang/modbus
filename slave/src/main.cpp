@@ -75,10 +75,11 @@ static int runHeadless(const QStringList &args)
     engine.startListen(cfg);
 
     // --selftest：反复启停以验证停止/重启在轮询期间不崩溃，完成后自动退出。
+    // 注意：定时器须在 exec() 期间存活，故声明在 if 块外，避免块结束即析构。
+    QTimer selftestTimer;
     if (args.contains("--selftest"))
     {
-        QTimer *t = new QTimer;
-        QObject::connect(t, &QTimer::timeout, [&engine, &cfg, t]{
+        QObject::connect(&selftestTimer, &QTimer::timeout, [&engine, &cfg, &selftestTimer]{
             static int n = 0;
             if (n % 2 == 0)
             {
@@ -91,12 +92,12 @@ static int runHeadless(const QStringList &args)
             ++n;
             if (n >= 20)
             {
-                t->stop();
+                selftestTimer.stop();
                 logLine("[SELFTEST]", "启停自测完成，无崩溃");
                 QCoreApplication::quit();
             }
         });
-        t->start(150);
+        selftestTimer.start(150);
     }
 
     return QCoreApplication::exec();

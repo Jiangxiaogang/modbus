@@ -19,7 +19,21 @@ SlaveEngine::SlaveEngine(SlaveData *data, QObject *parent)
 {
 }
 
-SlaveEngine::~SlaveEngine() = default;
+SlaveEngine::~SlaveEngine()
+{
+    if (m_timer)
+    {
+        m_timer->stop();
+    }
+    // 兜底释放：若引擎在监听状态下被销毁（如退出时排队的 stopListen 未执行），
+    // 确保 transport 及其 socket/串口资源被关闭释放。
+    if (m_transport)
+    {
+        m_transport->close();
+        delete m_transport;
+        m_transport = nullptr;
+    }
+}
 
 void SlaveEngine::startListen(const SlaveConfig &config)
 {
@@ -36,13 +50,13 @@ ITransport *SlaveEngine::buildTransport(const SlaveConfig &config)
     const TransportConfig &t = config.transport;
     if (t.channel == ChannelSerial)
     {
-        return new SerialTransport(t.portName, t.baudRate, t.parity);
+        return new SerialTransport(t.portName, t.baudRate, t.parity, this);
     }
     if (t.netType == NetworkTCP)
     {
-        return new TcpServerTransport(t.netAddr, t.netPort);
+        return new TcpServerTransport(t.netAddr, t.netPort, this);
     }
-    return new UdpServerTransport(t.netAddr, t.netPort);
+    return new UdpServerTransport(t.netAddr, t.netPort, this);
 }
 
 void SlaveEngine::doStartListen(const SlaveConfig &config)
@@ -160,6 +174,11 @@ void SlaveEngine::doPoll()
     if (ec == ErrorCode::Ok && !data.isEmpty() && m_pendingOp != OpStop)
     {
         m_buffer.append(data);
+        // 防止无法成帧的垃圾数据导致接收缓冲无上限增长。
+        if (m_buffer.size() > 65536)
+        {
+            m_buffer.clear();
+        }
         handleBuffer();
     }
 

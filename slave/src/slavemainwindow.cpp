@@ -80,6 +80,10 @@ SlaveMainWindow::~SlaveMainWindow()
     m_engine->stopListen();
     m_thread->quit();
     m_thread->wait();
+    // 引擎随线程 deleteLater 销毁（其析构兜底释放 transport）；
+    // 这里清空指针，避免面板持有的控制器变成悬空指针。
+    m_engine = nullptr;
+    m_panel->setController(nullptr);
 }
 
 void SlaveMainWindow::onListenState(bool listening)

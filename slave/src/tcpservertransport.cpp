@@ -19,6 +19,11 @@ TcpServerTransport::~TcpServerTransport()
 
 ErrorCode TcpServerTransport::open()
 {
+    if (m_server)
+    {
+        delete m_server;
+        m_server = nullptr;
+    }
     m_server = new QTcpServer(this);
     QHostAddress addr = m_ip.isEmpty() ? QHostAddress::Any : QHostAddress(m_ip);
     if (addr.isNull())

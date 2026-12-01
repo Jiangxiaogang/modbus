@@ -36,6 +36,11 @@ int SerialTransport::charIntervalMs() const
 
 ErrorCode SerialTransport::open()
 {
+    if (m_serial)
+    {
+        delete m_serial;
+        m_serial = nullptr;
+    }
     m_serial = new QSerialPort(this);
     m_serial->setPortName(m_portName);
     m_serial->setBaudRate(m_baudRate);

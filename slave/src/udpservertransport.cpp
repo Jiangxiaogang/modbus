@@ -15,6 +15,11 @@ UdpServerTransport::~UdpServerTransport()
 
 ErrorCode UdpServerTransport::open()
 {
+    if (m_socket)
+    {
+        delete m_socket;
+        m_socket = nullptr;
+    }
     m_socket = new QUdpSocket(this);
     QHostAddress addr = m_ip.isEmpty() ? QHostAddress::Any : QHostAddress(m_ip);
     if (addr.isNull())

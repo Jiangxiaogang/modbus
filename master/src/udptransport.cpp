@@ -13,9 +13,16 @@ UdpTransport::~UdpTransport()
 
 ErrorCode UdpTransport::open()
 {
+    if (m_udp)
+    {
+        delete m_udp;
+        m_udp = nullptr;
+    }
     m_udp = new QUdpSocket(this);
     if (!m_udp->bind(0))
     {
+        delete m_udp;
+        m_udp = nullptr;
         return ErrorCode::UdpBindFailed;
     }
     m_udp->connectToHost(m_ip, m_port);
