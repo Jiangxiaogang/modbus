@@ -95,7 +95,7 @@ private:
     QString valueText(DataType type, qint64 value) const;
     void setValueHex(bool hex);
 
-    enum Col { ColName = 0, ColAddr, ColType, ColByteOrder, ColValue };
+    enum Col { ColName = 0, ColAddr, ColFunc, ColType, ColByteOrder, ColValue };
 
     QTabWidget        *m_tabs;
     QTableWidget      *m_tables[4];

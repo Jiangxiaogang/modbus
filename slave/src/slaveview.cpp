@@ -57,18 +57,19 @@ SlaveView::SlaveView(QWidget *parent)
 
 void SlaveView::setupTab(int areaIndex)
 {
-    QTableWidget *t = new QTableWidget(0, 5, this);
+    QTableWidget *t = new QTableWidget(0, 6, this);
     t->setContextMenuPolicy(Qt::CustomContextMenu);
     t->setSelectionBehavior(QAbstractItemView::SelectRows);
     t->setSelectionMode(QAbstractItemView::ExtendedSelection);
     t->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
     t->verticalHeader()->setVisible(true);
 
-    t->setHorizontalHeaderLabels({"寄存器名称", "寄存器地址", "数据类型", "字节序", "当前值"});
+    t->setHorizontalHeaderLabels({"寄存器名称", "寄存器地址", "读功能码", "数据类型", "字节序", "当前值"});
     t->horizontalHeader()->setStretchLastSection(true);
     t->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     t->setColumnWidth(ColName, 100);
     t->setColumnWidth(ColAddr, 100);
+    t->setColumnWidth(ColFunc, 80);
     for (int c = ColType; c <= ColValue; ++c)
     {
         t->setColumnWidth(c, 100);
@@ -211,6 +212,11 @@ void SlaveView::fillRow(QTableWidget *t, int areaIndex, int r, const RowData &rd
     name->setFlags(name->flags() | Qt::ItemIsEditable);
     t->setItem(r, ColName, name);
     t->setItem(r, ColAddr, makeReadOnlyItem(addrText(rd.protoAddr)));
+
+    QTableWidgetItem *funcItem = makeReadOnlyItem(
+        QString::number(areaInfo(areaIndex).readFunc).rightJustified(2, '0'));
+    funcItem->setTextAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    t->setItem(r, ColFunc, funcItem);
 
     if (areaIndex == 0 || areaIndex == 1)
     {

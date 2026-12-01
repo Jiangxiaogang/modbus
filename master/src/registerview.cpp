@@ -179,7 +179,7 @@ void RegisterView::setupTab(int areaIndex)
     t->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
     t->verticalHeader()->setVisible(true);
 
-    t->setHorizontalHeaderLabels({"寄存器名称", "寄存器地址", "功能码", "数据类型", "字节序",
+    t->setHorizontalHeaderLabels({"寄存器名称", "寄存器地址", "读功能码", "数据类型", "字节序",
                                   "原始值", "设定值", "操作", "状态"});
     t->horizontalHeader()->setStretchLastSection(true);
     t->horizontalHeader()->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
