@@ -86,6 +86,9 @@ private:
     void onAddPointsInArea(int area);
     void onDeleteRowsInArea(int area, QTableWidget *t);
     void onClearArea(int area, QTableWidget *t);
+    void onImportPoints();
+    void onExportPoints();
+    int  addImportedRows(int area, const QList<RowData> &rows);
     void showAreaMenu(QTableWidget *t, int area, const QPoint &pos);
     void commitValue(int area, int row);
     void refreshRow(int area, int row);
