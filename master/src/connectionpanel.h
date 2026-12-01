@@ -4,6 +4,7 @@
 #include "modbuscodec.h"
 #include <QWidget>
 #include <QComboBox>
+#include <QRadioButton>
 #include <QLineEdit>
 #include <QSpinBox>
 #include <QPushButton>
@@ -38,8 +39,9 @@ private:
     ModbusConfig m_config;
     IModbusController *m_controller = nullptr;
 
-    QComboBox   *m_connCombo;
-    QPushButton *m_connectBtn;
+    QRadioButton *m_serialRadio;
+    QRadioButton *m_networkRadio;
+    QPushButton  *m_connectBtn;
 
     QGroupBox   *m_serGroup;
     QComboBox   *m_serPortCombo;

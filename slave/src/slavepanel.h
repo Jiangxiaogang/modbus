@@ -4,6 +4,7 @@
 #include "modbuscodec.h"
 #include <QWidget>
 #include <QComboBox>
+#include <QRadioButton>
 #include <QLineEdit>
 #include <QSpinBox>
 #include <QPushButton>
@@ -36,8 +37,9 @@ private:
     SlaveConfig  m_config;
     ISlaveController *m_controller = nullptr;
 
-    QComboBox   *m_connCombo;
-    QPushButton *m_startBtn;
+    QRadioButton *m_serialRadio;
+    QRadioButton *m_networkRadio;
+    QPushButton  *m_startBtn;
 
     QGroupBox   *m_serGroup;
     QComboBox   *m_serPortCombo;

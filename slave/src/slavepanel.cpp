@@ -45,15 +45,17 @@ SlavePanel::SlavePanel(QWidget *parent)
     QGroupBox *connGrp = new QGroupBox("通道配置", this);
     QFormLayout *connLayout = new QFormLayout(connGrp);
 
-    m_connCombo = new QComboBox(connGrp);
-    m_connCombo->addItems({"串口", "网络"});
+    m_serialRadio = new QRadioButton("串口", connGrp);
+    m_networkRadio = new QRadioButton("网络", connGrp);
+    m_serialRadio->setChecked(true);
     m_startBtn = new QPushButton("启动", connGrp);
 
     QHBoxLayout *connOpsLayout = new QHBoxLayout;
-    connOpsLayout->addWidget(m_connCombo);
+    connOpsLayout->addWidget(m_serialRadio);
+    connOpsLayout->addWidget(m_networkRadio);
     connOpsLayout->addWidget(m_startBtn);
 
-    connLayout->addRow("连接方式:", connOpsLayout);
+    connLayout->addRow(connOpsLayout);
 
     m_serGroup = new QGroupBox("串口配置", this);
     QFormLayout *serLayout = new QFormLayout(m_serGroup);
@@ -114,8 +116,8 @@ SlavePanel::SlavePanel(QWidget *parent)
 
     root->addWidget(new QGroupBox(this), 1);
 
-    connect(m_connCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
-            [this](int idx){ m_serGroup->setVisible(idx == 0); m_netGroup->setVisible(idx == 1); });
+    connect(m_serialRadio, &QRadioButton::toggled, this,
+            [this](bool checked){ m_serGroup->setVisible(checked); m_netGroup->setVisible(!checked); });
     connect(m_startBtn, &QPushButton::clicked, this, &SlavePanel::onStartButton);
 }
 
@@ -148,7 +150,7 @@ void SlavePanel::setController(ISlaveController *controller)
 
 void SlavePanel::buildConfig()
 {
-    m_config.transport.channel  = (ChannelType)m_connCombo->currentIndex();
+    m_config.transport.channel  = m_serialRadio->isChecked() ? ChannelSerial : ChannelNetwork;
     m_config.transport.portName = m_serPortCombo->currentText();
     m_config.transport.baudRate = m_baudRateCombo->currentText().toInt();
     m_config.transport.parity   = m_parityCombo->currentIndex();
@@ -162,9 +164,10 @@ void SlavePanel::buildConfig()
 
 void SlavePanel::setWidgetEnabled(bool enabled)
 {
-    for (QWidget *w : {(QWidget *)m_connCombo, (QWidget *)m_serPortCombo, (QWidget *)m_baudRateCombo,
-                       (QWidget *)m_parityCombo, (QWidget *)m_netTypeCombo, (QWidget *)m_netAddrEdit,
-                       (QWidget *)m_netPortSpin, (QWidget *)m_protoCombo, (QWidget *)m_slaveSpin})
+    for (QWidget *w : {(QWidget *)m_serialRadio, (QWidget *)m_networkRadio, (QWidget *)m_serPortCombo,
+                       (QWidget *)m_baudRateCombo, (QWidget *)m_parityCombo, (QWidget *)m_netTypeCombo,
+                       (QWidget *)m_netAddrEdit, (QWidget *)m_netPortSpin, (QWidget *)m_protoCombo,
+                       (QWidget *)m_slaveSpin})
     {
         w->setEnabled(enabled);
     }
