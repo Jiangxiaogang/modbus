@@ -22,6 +22,7 @@ debug/
 release/
 bin/
 build/
+dist/
 
 # ---------- 可执行文件 / 动态库 ----------
 *.exe

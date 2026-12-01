@@ -11,7 +11,7 @@ if errorlevel 1 goto :fail
 
 set PATH=%QTDIR%\bin;%QT_PLUGIN_PATH%\platforms;%PATH%
 
-qmake -r
+qmake slave.pro
 if errorlevel 1 goto :fail
 nmake all
 if errorlevel 1 goto :fail
@@ -20,8 +20,8 @@ echo.
 echo Deploying to dist...
 if exist dist rmdir /s /q dist
 mkdir dist
-copy /y release\modbus.exe dist\modbus.exe >nul
-windeployqt --release --compiler-runtime --no-translations dist\modbus.exe
+copy /y release\modbus-slave.exe dist\modbus-slave.exe >nul
+windeployqt --release --compiler-runtime --no-translations dist\modbus-slave.exe
 if errorlevel 1 goto :fail
 
 echo.
