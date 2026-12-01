@@ -37,8 +37,12 @@ private:
     void handleBuffer();
     void processRequest(const ModbusRequest &req);
     QByteArray buildResponse(const ModbusRequest &req, quint8 &respFunc);
+    void finishStop();
+
+    enum PendingOp { OpNone, OpStart, OpStop };
 
     SlaveConfig  m_config;
+    SlaveConfig  m_pendingConfig;
     SlaveData   *m_data = nullptr;
     ITransport  *m_transport = nullptr;
     QTimer      *m_timer = nullptr;
@@ -46,6 +50,7 @@ private:
     bool         m_listening = false;
     bool         m_hasPeer = false;
     bool         m_polling = false;
+    PendingOp    m_pendingOp = OpNone;
 };
 
 #endif

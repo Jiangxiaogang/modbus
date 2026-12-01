@@ -3,6 +3,7 @@
 #include <QTextStream>
 #include <QStringList>
 #include <QDateTime>
+#include <QTimer>
 #include "slavemainwindow.h"
 #include "slavedata.h"
 #include "slaveengine.h"
@@ -72,6 +73,32 @@ static int runHeadless(const QStringList &args)
                      [](const QString &t, quint8){ logLine("[ERR]", t); });
 
     engine.startListen(cfg);
+
+    // --selftest：反复启停以验证停止/重启在轮询期间不崩溃，完成后自动退出。
+    if (args.contains("--selftest"))
+    {
+        QTimer *t = new QTimer;
+        QObject::connect(t, &QTimer::timeout, [&engine, &cfg, t]{
+            static int n = 0;
+            if (n % 2 == 0)
+            {
+                engine.stopListen();
+            }
+            else
+            {
+                engine.startListen(cfg);
+            }
+            ++n;
+            if (n >= 20)
+            {
+                t->stop();
+                logLine("[SELFTEST]", "启停自测完成，无崩溃");
+                QCoreApplication::quit();
+            }
+        });
+        t->start(150);
+    }
+
     return QCoreApplication::exec();
 }
 

@@ -44,4 +44,4 @@ Thumbs.db
 # ---------- 测试/构建临时日志 ----------
 build_log.txt
 *.log
-headless.err
+*.err

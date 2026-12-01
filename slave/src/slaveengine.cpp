@@ -47,6 +47,14 @@ ITransport *SlaveEngine::buildTransport(const SlaveConfig &config)
 
 void SlaveEngine::doStartListen(const SlaveConfig &config)
 {
+    // 轮询期间 transport 正被 read 使用，不能销毁重建，延迟到 doPoll 结束处理。
+    if (m_polling)
+    {
+        m_pendingOp = OpStart;
+        m_pendingConfig = config;
+        return;
+    }
+    m_pendingOp = OpNone;
     if (m_transport)
     {
         m_transport->close();
@@ -83,6 +91,17 @@ void SlaveEngine::doStartListen(const SlaveConfig &config)
 
 void SlaveEngine::doStopListen()
 {
+    // 轮询期间 transport 正被 read 使用，不能在此销毁，延迟到 doPoll 结束清理。
+    if (m_polling)
+    {
+        m_pendingOp = OpStop;
+        return;
+    }
+    finishStop();
+}
+
+void SlaveEngine::finishStop()
+{
     if (m_timer)
     {
         m_timer->stop();
@@ -96,6 +115,7 @@ void SlaveEngine::doStopListen()
     m_buffer.clear();
     m_listening = false;
     m_hasPeer = false;
+    m_pendingOp = OpNone;
     emit peerStateChanged(false, QString());
     emit listenStateChanged(false);
     emit infoMessage("监听已停止");
@@ -137,13 +157,25 @@ void SlaveEngine::doPoll()
     // 保留阻塞式读取以正确取到数据；重入保护阻断 waitForReadyRead
     // 在等待期间处理事件循环而触发 QTimer 造成的递归。
     ErrorCode ec = m_transport->read(20, data);
-    if (ec == ErrorCode::Ok && !data.isEmpty())
+    if (ec == ErrorCode::Ok && !data.isEmpty() && m_pendingOp != OpStop)
     {
         m_buffer.append(data);
         handleBuffer();
     }
 
     m_polling = false;
+    if (m_pendingOp == OpStop)
+    {
+        finishStop();
+        return;
+    }
+    if (m_pendingOp == OpStart)
+    {
+        const SlaveConfig cfg = m_pendingConfig;
+        m_pendingOp = OpNone;
+        doStartListen(cfg);
+        return;
+    }
     if (m_timer)
     {
         m_timer->start(10);
