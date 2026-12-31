@@ -16,9 +16,28 @@
 #include <QFile>
 #include <QTextStream>
 #include <QDateTime>
+#include <QBrush>
+#include <QColor>
 #include <QSet>
 #include <algorithm>
 #include <cstring>
+
+namespace {
+const qint64 kFlashHoldMs = 1000;
+const qint64 kFlashFadeMs = 500;
+const int    kFlashTickMs = 30;
+
+QColor flashColor(qint64 elapsed)
+{
+    QColor c(255, 90, 90);
+    if (elapsed >= kFlashHoldMs)
+    {
+        int alpha = 255 - (int)(255.0 * (elapsed - kFlashHoldMs) / kFlashFadeMs);
+        c.setAlpha(qBound(0, alpha, 255));
+    }
+    return c;
+}
+}
 
 static QTableWidgetItem *makeReadOnlyItem(const QString &text)
 {
@@ -159,9 +178,13 @@ SlaveView::SlaveView(QWidget *parent)
     v->setContentsMargins(4,4,4,4);
     m_tabs = new QTabWidget(this);
     v->addWidget(m_tabs);
+    connect(&m_flashTimer, &QTimer::timeout, this, &SlaveView::onFlashTimeout);
 
-    for (int a = 0; a < 4; ++a)
+    // TAB 显示顺序：遥信(DI)、遥测(AI)、遥控(DO)、遥调(AO)
+    static const int tabOrder[4] = { 1, 3, 0, 2 };
+    for (int i = 0; i < 4; ++i)
     {
+        int a = tabOrder[i];
         setupTab(a);
         m_tabs->addTab(m_tables[a], areaInfo(a).name);
     }
@@ -387,7 +410,7 @@ void SlaveView::commitType(int area, int row, DataType tp)
             it->setText(byteOrderText(m_rows[area][row].byteOrder));
         }
     }
-    refreshRow(area, row);
+    refreshRow(area, row, false);
 }
 
 void SlaveView::commitByteOrder(int area, int row, ByteOrder bo)
@@ -397,7 +420,7 @@ void SlaveView::commitByteOrder(int area, int row, ByteOrder bo)
         return;
     }
     m_rows[area][row].byteOrder = bo;
-    refreshRow(area, row);
+    refreshRow(area, row, false);
 }
 
 void SlaveView::onItemChanged(QTableWidgetItem *item)
@@ -438,7 +461,7 @@ void SlaveView::commitValue(int area, int row)
     QString txt = item->text().trimmed();
     if (txt.isEmpty())
     {
-        refreshRow(area, row);
+        refreshRow(area, row, false);
         return;
     }
 
@@ -459,13 +482,13 @@ void SlaveView::commitValue(int area, int row)
     }
     if (!ok)
     {
-        refreshRow(area, row);
+        refreshRow(area, row, false);
         return;
     }
     m_data->setPointValue(area, rd.protoAddr, rd.type, rd.byteOrder, val);
 }
 
-void SlaveView::refreshRow(int area, int row)
+void SlaveView::refreshRow(int area, int row, bool notify)
 {
     if (!m_data || area < 0 || area > 3 || row < 0 || row >= m_rows[area].size())
     {
@@ -478,7 +501,13 @@ void SlaveView::refreshRow(int area, int row)
     t->blockSignals(true);
     if (QTableWidgetItem *it = t->item(row, ColValue))
     {
-        it->setText(valueText(rd.type, v));
+        QString newText = valueText(rd.type, v);
+        bool changed = notify && !it->text().isEmpty() && it->text() != newText;
+        it->setText(newText);
+        if (changed)
+        {
+            flashCell(it);
+        }
     }
     if (QTableWidgetItem *it = t->item(row, ColAddr))
     {
@@ -513,6 +542,84 @@ void SlaveView::onPointChanged(int area, int addr)
     if (row >= 0)
     {
         refreshRow(area, row);
+    }
+}
+
+/*! 数据变位提示：单元格立即变红，保持 1 秒后在 0.5 秒内淡出。 */
+void SlaveView::flashCell(QTableWidgetItem *item)
+{
+    if (!item || !item->tableWidget())
+    {
+        return;
+    }
+    QTableWidget *t = item->tableWidget();
+    QPersistentModelIndex idx(t->model()->index(item->row(), item->column()));
+    if (!idx.isValid())
+    {
+        return;
+    }
+    qint64 now = QDateTime::currentMSecsSinceEpoch();
+    bool found = false;
+    for (FlashEntry &e : m_flashes)
+    {
+        if (e.table == t && e.index == idx)
+        {
+            e.startMs = now;
+            found = true;
+            break;
+        }
+    }
+    if (!found)
+    {
+        FlashEntry e;
+        e.table = t;
+        e.index = idx;
+        e.startMs = now;
+        m_flashes.append(e);
+    }
+    bool wasBlocked = t->blockSignals(true);
+    item->setBackground(QBrush(flashColor(0)));
+    t->blockSignals(wasBlocked);
+    if (!m_flashTimer.isActive())
+    {
+        m_flashTimer.start(kFlashTickMs);
+    }
+}
+
+void SlaveView::onFlashTimeout()
+{
+    qint64 now = QDateTime::currentMSecsSinceEpoch();
+    for (int i = m_flashes.size() - 1; i >= 0; --i)
+    {
+        const FlashEntry &e = m_flashes.at(i);
+        QTableWidget *t = e.table;
+        if (!t)
+        {
+            m_flashes.removeAt(i);
+            continue;
+        }
+        QTableWidgetItem *item = e.index.isValid()
+                ? t->item(e.index.row(), e.index.column())
+                : nullptr;
+        qint64 elapsed = now - e.startMs;
+        bool wasBlocked = t->blockSignals(true);
+        if (!item || elapsed >= kFlashHoldMs + kFlashFadeMs)
+        {
+            if (item)
+            {
+                item->setBackground(QBrush());
+            }
+            m_flashes.removeAt(i);
+        }
+        else
+        {
+            item->setBackground(QBrush(flashColor(elapsed)));
+        }
+        t->blockSignals(wasBlocked);
+    }
+    if (m_flashes.isEmpty())
+    {
+        m_flashTimer.stop();
     }
 }
 
@@ -575,7 +682,7 @@ void SlaveView::setValueHex(bool hex)
     {
         for (int r = 0; r < m_rows[a].size(); ++r)
         {
-            refreshRow(a, r);
+            refreshRow(a, r, false);
         }
     }
 }

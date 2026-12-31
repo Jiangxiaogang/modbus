@@ -4,6 +4,8 @@
 #include "registerpoint.h"
 #include <QWidget>
 #include <QList>
+#include <QTimer>
+#include <QPersistentModelIndex>
 #include <QStyledItemDelegate>
 
 class QTabWidget;
@@ -75,8 +77,10 @@ public slots:
 
 private slots:
     void onItemChanged(QTableWidgetItem *item);
+    void onFlashTimeout();
 
 private:
+    void flashCell(QTableWidgetItem *item);
     void setupTab(int areaIndex);
     int  addRegisters(int areaIndex, int startAddr, int count,
                       DataType type, ByteOrder byteOrder);
@@ -91,7 +95,7 @@ private:
     int  addImportedRows(int area, const QList<RowData> &rows);
     void showAreaMenu(QTableWidget *t, int area, const QPoint &pos);
     void commitValue(int area, int row);
-    void refreshRow(int area, int row);
+    void refreshRow(int area, int row, bool notify = true);
     void refreshAll();
     QString addrText(int protoAddr) const;
     void setAddrHex(bool hex);
@@ -100,12 +104,21 @@ private:
 
     enum Col { ColName = 0, ColAddr, ColFunc, ColType, ColByteOrder, ColValue };
 
+    struct FlashEntry
+    {
+        QTableWidget        *table;
+        QPersistentModelIndex index;
+        qint64                startMs;
+    };
+
     QTabWidget        *m_tabs;
     QTableWidget      *m_tables[4];
     QList<RowData>     m_rows[4];
     bool               m_hexAddr;
     bool               m_hexValue;
     SlaveData         *m_data = nullptr;
+    QList<FlashEntry>  m_flashes;
+    QTimer             m_flashTimer;
 };
 
 #endif
